@@ -156,17 +156,18 @@ public enum InputState: Sendable, Hashable {
                     return (.enterFirstCandidatePreviewMode, .transition(.previewing))
                 }
             case let .function(function):
+                // フォーク拡張: 即確定せず、未確定のまま文字種を切り替える（macOS標準IME風）
                 switch function {
                 case .six:
-                    return (.submitHiraganaCandidate, .transition(.none))
+                    return (.setDisplayTransform(.hiragana), .fallthrough)
                 case .seven:
-                    return (.submitKatakanaCandidate, .transition(.none))
+                    return (.setDisplayTransform(.katakana), .fallthrough)
                 case .eight:
-                    return (.submitHankakuKatakanaCandidate, .transition(.none))
+                    return (.setDisplayTransform(.hankakuKatakana), .fallthrough)
                 case .nine:
-                    return (.submitFullWidthRomanCandidate, .transition(.none))
+                    return (.setDisplayTransform(.fullwidthRoman), .fallthrough)
                 case .ten:
-                    return (.submitHalfWidthRomanCandidate, .transition(.none))
+                    return (.setDisplayTransform(.halfwidthRoman), .fallthrough)
                 }
             case .forget:
                 return (.consume, .fallthrough)
@@ -223,17 +224,18 @@ public enum InputState: Sendable, Hashable {
             case .escape:
                 return (.hideCandidateWindow, .transition(.composing))
             case let .function(function):
+                // フォーク拡張: 即確定せず、未確定のまま文字種を切り替える（macOS標準IME風）
                 switch function {
                 case .six:
-                    return (.submitHiraganaCandidate, .transition(.none))
+                    return (.setDisplayTransform(.hiragana), .fallthrough)
                 case .seven:
-                    return (.submitKatakanaCandidate, .transition(.none))
+                    return (.setDisplayTransform(.katakana), .fallthrough)
                 case .eight:
-                    return (.submitHankakuKatakanaCandidate, .transition(.none))
+                    return (.setDisplayTransform(.hankakuKatakana), .fallthrough)
                 case .nine:
-                    return (.submitFullWidthRomanCandidate, .transition(.none))
+                    return (.setDisplayTransform(.fullwidthRoman), .fallthrough)
                 case .ten:
-                    return (.submitHalfWidthRomanCandidate, .transition(.none))
+                    return (.setDisplayTransform(.halfwidthRoman), .fallthrough)
                 }
             case .英数:
                 return (.selectInputLanguage(.english), .fallthrough)

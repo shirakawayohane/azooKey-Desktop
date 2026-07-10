@@ -47,6 +47,9 @@ public enum ClientAction {
     case submitFullWidthRomanCandidate
     case submitHalfWidthRomanCandidate
 
+    /// フォーク拡張: Fnキー/Ctrlショートカットで未確定のまま文字種を切り替える
+    case setDisplayTransform(SegmentsManager.DisplayTransform)
+
     // PredictiveSuggestion
     case requestPredictiveSuggestion
     case acceptPredictionCandidate

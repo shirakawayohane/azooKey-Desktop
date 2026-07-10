@@ -295,6 +295,16 @@ class azooKeyMacInputController: IMKInputController, NSMenuItemValidation { // s
 
         let userAction = UserAction.getUserAction(eventCore: event.keyEventCore, inputLanguage: inputLanguage)
 
+        // フォーク拡張: Ctrl/ファンクションキーの到達診断用ログ（unified logで確認: log stream --process azooKeyMac）
+        if event.modifierFlags.contains(.control) || (97...111).contains(Int(event.keyCode)) {
+            NSLog("[azooKeyFork] handle keyCode=%d chars=%@ mods=%lu state=%@ action=%@",
+                  Int(event.keyCode),
+                  event.charactersIgnoringModifiers ?? "nil",
+                  event.modifierFlags.rawValue,
+                  String(describing: self.inputState),
+                  String(describing: userAction))
+        }
+
         // 英数キー（keyCode 102）の処理
         if event.keyCode == 102 {
             let isDoubleTap = checkAndUpdateDoubleTap(keyCode: 102)
@@ -460,6 +470,9 @@ class azooKeyMacInputController: IMKInputController, NSMenuItemValidation { // s
             self.submitCandidate(self.segmentsManager.getModifiedRomanCandidate {
                 $0.applyingTransform(.fullwidthToHalfwidth, reverse: false)!
             })
+        case .setDisplayTransform(let transform):
+            // フォーク拡張: 未確定のまま文字種を切り替える（marked textの更新はrefreshMarkedTextが行う）
+            self.segmentsManager.setDisplayTransform(transform)
         case .enableDebugWindow:
             self.segmentsManager.requestDebugWindowMode(enabled: true)
         case .disableDebugWindow:

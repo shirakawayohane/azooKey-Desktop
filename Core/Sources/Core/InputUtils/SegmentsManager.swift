@@ -57,6 +57,17 @@ public final class SegmentsManager {
     private var showingAdditionalCandidateCount = 0
     private var isFixingAdditionalCandidateTop = false
 
+    /// フォーク拡張: F6-F10/Ctrl+J,K,L,;,: で未確定のまま文字種を切り替えて表示する
+    /// macOS標準IMEと同様、確定はEnterで行う
+    public enum DisplayTransform: Sendable, Equatable {
+        case hiragana
+        case katakana
+        case hankakuKatakana
+        case fullwidthRoman
+        case halfwidthRoman
+    }
+    private var displayTransform: DisplayTransform?
+
     private var shouldShowDebugCandidateWindow: Bool = false
     private var debugCandidates: [Candidate] = []
 
@@ -248,6 +259,7 @@ public final class SegmentsManager {
         self.backspaceAdjustedPredictionCandidate = nil
         self.backspaceTypoCorrectionLock = nil
         self.lastInputStyle = .direct
+        self.displayTransform = nil
     }
 
     @MainActor
@@ -285,6 +297,7 @@ public final class SegmentsManager {
         self.lastInputStyle = inputStyle
         self.composingText.insertAtCursorPosition(string, inputStyle: inputStyle)
         self.lastOperation = .insert
+        self.displayTransform = nil
         // ライブ変換がオフの場合は変換候補ウィンドウを出したい
         self.shouldShowCandidateWindow = !self.liveConversionEnabled
         self.updateRawCandidate()
@@ -295,6 +308,7 @@ public final class SegmentsManager {
         self.lastInputStyle = inputStyle
         self.composingText.insertAtCursorPosition(pieces.map { .init(piece: $0, inputStyle: inputStyle) })
         self.lastOperation = .insert
+        self.displayTransform = nil
         // ライブ変換がオフの場合は変換候補ウィンドウを出したい
         self.shouldShowCandidateWindow = !self.liveConversionEnabled
         self.updateRawCandidate()
@@ -343,6 +357,7 @@ public final class SegmentsManager {
         }
         self.composingText.deleteBackwardFromCursorPosition(count: count)
         self.lastOperation = .delete
+        self.displayTransform = nil
         // ライブ変換がオフの場合は変換候補ウィンドウを出したい
         self.shouldShowCandidateWindow = !self.liveConversionEnabled
         self.updateRawCandidate()
@@ -1005,12 +1020,43 @@ public final class SegmentsManager {
         return (appendText, deleteCount)
     }
 
+    /// フォーク拡張: displayTransformを設定する（marked textの表示が切り替わる）
+    @MainActor
+    public func setDisplayTransform(_ transform: DisplayTransform) {
+        self.displayTransform = transform
+    }
+
+    /// フォーク拡張: displayTransformを適用した未確定文字列を返す
+    private func applyDisplayTransform(_ transform: DisplayTransform) -> String {
+        let ruby = self.composingText.convertTarget
+        return switch transform {
+        case .hiragana:
+            ruby.toHiragana()
+        case .katakana:
+            ruby.toKatakana()
+        case .hankakuKatakana:
+            ruby.toKatakana().applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? ruby.toKatakana()
+        case .fullwidthRoman:
+            self.romanInputString.applyingTransform(.fullwidthToHalfwidth, reverse: true) ?? self.romanInputString
+        case .halfwidthRoman:
+            self.romanInputString
+        }
+    }
+
+    private var romanInputString: String {
+        self.composingText.input.map(\.piece).inputString(preferIntention: false)
+    }
+
     // swiftlint:disable:next cyclomatic_complexity
     public func getCurrentMarkedText(inputState: InputState) -> MarkedText {
         switch inputState {
         case .none, .attachDiacritic:
             return MarkedText(text: [], selectionRange: .notFound)
         case .composing:
+            if let displayTransform {
+                // フォーク拡張: 文字種切り替え表示中は変換後の文字種をそのまま示す
+                return MarkedText(text: [.init(content: self.applyDisplayTransform(displayTransform), focus: .none)], selectionRange: .notFound)
+            }
             let text = if self.lastOperation == .delete {
                 // 削除のあとは常にひらがなを示す
                 self.composingText.convertTarget
@@ -1025,6 +1071,10 @@ public final class SegmentsManager {
             }
             return MarkedText(text: [.init(content: text, focus: .none)], selectionRange: .notFound)
         case .previewing:
+            if let displayTransform {
+                // フォーク拡張: 文字種切り替え表示中は変換後の文字種をそのまま示す
+                return MarkedText(text: [.init(content: self.applyDisplayTransform(displayTransform), focus: .none)], selectionRange: .notFound)
+            }
             if let fullCandidate = self.rawCandidates?.mainResults.first,
                self.composingText.isWholeComposingText(composingCount: fullCandidate.composingCount) {
                 return MarkedText(text: [.init(content: fullCandidate.text, focus: .none)], selectionRange: .notFound)
