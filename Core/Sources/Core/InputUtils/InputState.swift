@@ -18,7 +18,8 @@ public enum InputState: Sendable, Hashable {
         inputLanguage: InputLanguage,
         liveConversionEnabled: Bool,
         enableDebugWindow: Bool,
-        enableSuggestion: Bool
+        enableSuggestion: Bool,
+        enableShiftStartEnglish: Bool = false
     ) -> (ClientAction, ClientActionCallback) {
         if event.modifierFlags.contains(.command) {
             return (.fallthrough, .fallthrough)
@@ -60,6 +61,10 @@ public enum InputState: Sendable, Hashable {
             case .input(let string):
                 switch inputLanguage {
                 case .japanese:
+                    // フォーク拡張: 打ち始めのShift+英字は、確定するまで英字のまま入力する
+                    if enableShiftStartEnglish, let text = Self.shiftStartEnglishText(event: event, pieces: string) {
+                        return (.enterTemporaryEnglishAndAppendToMarkedText(text), .transition(.composing))
+                    }
                     return (.appendPieceToMarkedText(string), .transition(.composing))
                 case .english:
                     // 連結する
@@ -412,5 +417,18 @@ public enum InputState: Sendable, Hashable {
                 return (.consume, .fallthrough)
             }
         }
+    }
+
+    /// フォーク拡張: 打ち始めのShift+英字を一時的な英字入力として扱うときの入力文字列を返す
+    /// - note: Shift以外の修飾キーを含む場合や、英字1文字でない入力は対象外
+    static func shiftStartEnglishText(event: KeyEventCore, pieces: [InputPiece]) -> String? {
+        guard event.modifierFlags == [.shift] else {
+            return nil
+        }
+        let text = pieces.inputString(preferIntention: false)
+        guard text.count == 1, let character = text.first, character.isASCII, character.isLetter else {
+            return nil
+        }
+        return text
     }
 }

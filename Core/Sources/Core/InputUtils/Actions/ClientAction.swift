@@ -28,6 +28,8 @@ public enum ClientAction {
 
     case selectInputLanguage(InputLanguage)
     case commitMarkedTextAndSelectInputLanguage(InputLanguage)
+    /// フォーク拡張: 入力モードは日本語のまま、確定するまで英字で入力する状態に入り、文字列を追加する
+    case enterTemporaryEnglishAndAppendToMarkedText(String)
 
     /// MarkedTextを確定して、さらに追加で入力する
     case commitMarkedTextAndAppendToMarkedText(String)
